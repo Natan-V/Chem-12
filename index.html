@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>β-Asarone (cis) Explorer</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://raw.githack.com/mrdoob/three.js/r128/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            --primary-text-color: #EAEAEA;
+            --panel-bg-color: rgba(30, 40, 55, 0.55);
+            --border-color: rgba(255, 255, 255, 0.14);
+            --accent-color: #00BFFF;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; overflow: hidden; font-family: 'Poppins', sans-serif; color: var(--primary-text-color); background: #090a0f; }
+        #background-canvas { position: fixed; top: 0; left: 0; z-index: -2; background: radial-gradient(ellipse at center, #1b2735 0%, #090a0f 100%); }
+        #molecule-title { position: fixed; top: 24px; width: 100%; text-align: center; font-size: 2.25em; font-weight: 600; text-shadow: 0 0 15px rgba(0, 191, 255, 0.45); z-index: 5; }
+        #author-name { position: fixed; top: 20px; left: 20px; font-size: 0.9em; opacity: 0.9; color: #FFFFFF; z-index: 10; }
+
+        #main-container { display: flex; justify-content: center; align-items: center; gap: 24px; width: 100vw; height: 100vh; padding: 100px 30px 30px 30px; }
+
+        .viewer-panel { height: 80%; position: relative; background-color: var(--panel-bg-color); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--border-color); border-radius: 14px; display: flex; flex-direction: column; justify-content: center; align-items: center; box-shadow: 0 6px 40px rgba(0,0,0,0.45); padding: 50px 20px 20px 20px; }
+        .title { position: absolute; top: 16px; left: 18px; font-weight: 500; font-size: 1.05em; opacity: 0.95; }
+        
+        #panel-formulas { width: 25%; max-width: 400px; }
+        #panel-3d { width: 65%; max-width: 1100px; }
+
+        #panel-3d { overflow: hidden; }
+        #panel-3d canvas { display: block; border-radius: 12px; }
+        #spin-toggle { position: absolute; bottom: 18px; left: 18px; width: 64px; height: 44px; padding: 0 10px; border-radius: 10px; display: flex; justify-content: center; align-items: center; font-size: 0.95em; color: var(--primary-text-color); background-color: rgba(0,0,0,0.24); border: 1px solid var(--border-color); cursor: pointer; transition: all 0.18s ease; z-index: 6; }
+        #spin-toggle:hover { transform: scale(1.04); box-shadow: 0 0 16px rgba(0, 191, 255, 0.18); }
+        
+        #legend { 
+            position: absolute; 
+            top: 18px; 
+            right: 18px; 
+            z-index: 7; 
+            font-size: 0.8em;
+            background: rgba(0,0,0,0.4); 
+            border: 1px solid var(--border-color); 
+            padding: 8px 10px;
+            border-radius: 10px; 
+            display:flex; 
+            flex-direction: column; 
+            gap: 7px;
+            align-items:flex-start; 
+        }
+        .legend-title { font-weight: 600; font-size: 1.1em; text-align: center; width: 100%; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--border-color); }
+        .legend-subtitle { font-weight: 600; font-size: 1.0em; text-align: center; width: 100%; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border-color); }
+        .legend-item { display:flex; gap:8px; align-items:center; font-weight:500; color: #eaeaea; }
+        .legend-swatch { width:13px; height:13px; border-radius:3px; display:inline-block; }
+        .legend-arc {
+            width: 14px; height: 7px;
+            border-style: solid;
+            border-width: 2.5px;
+            border-bottom: none;
+            border-radius: 14px 14px 0 0;
+            background: transparent;
+        }
+        
+        #panel-formulas { justify-content: space-evenly; }
+        .formula-box { text-align: center; }
+        .formula-box h3 { margin: 0 0 10px 0; font-weight: 400; font-size: 1.1em; opacity: 0.85; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+        .formula-box p { margin: 0; font-size: 1.25em; font-weight: 500; color: var(--accent-color); text-shadow: 0 0 8px rgba(0, 191, 255,.65); word-break: break-all; }
+
+        @media (max-width: 1200px) {
+            #main-container { flex-direction: column; gap: 20px; padding: 120px 20px 20px 20px; height: auto; }
+            #panel-formulas, #panel-3d { width: 95%; height: 450px; max-width: 600px; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="background-canvas"></canvas>
+    <div id="author-name">By Natan Veksler</div>
+    <h1 id="molecule-title">β-Asarone (cis)</h1>
+
+    <div id="main-container">
+        <div id="panel-3d" class="viewer-panel">
+            <div class="title">Interactive 3D Structure</div>
+             <div id="legend">
+                <div class="legend-title">Legend</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:#505050"></span> Carbon</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:#e74c3c"></span> Oxygen</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:#ffffff; border:1px solid #ddd;"></span> Hydrogen</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:#00BFFF"></span> Lone Pair e⁻</div>
+                <div class="legend-subtitle">Atomic Radius</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:#505050"></span> C: 75 pm</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:#e74c3c"></span> O: 65 pm</div>
+                <div class="legend-item"><span class="legend-swatch" style="background:#ffffff; border:1px solid #ddd;"></span> H: 30 pm</div>
+                <div class="legend-subtitle">Bond Angles / Hybridization</div>
+                <div class="legend-item"><span class="legend-arc" style="border-color: #ff5757;"></span> = 120° (sp²)</div>
+                <div class="legend-item"><span class="legend-arc" style="border-color: #23d160;"></span> = 109.5° (sp³)</div>
+                <div class="legend-item"><span class="legend-arc" style="border-color: #fA72f3;"></span> ≈ 104.5° (sp³ bent)</div>
+            </div>
+            <button id="spin-toggle">Pause</button>
+        </div>
+        
+        <div id="panel-formulas" class="viewer-panel">
+             <div class="title">Chemical Formula</div>
+             <div class="formula-box">
+                <h3>Molecular</h3>
+                <p>C₁₂H₁₆O₃</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA AND 3D LOGIC ---
+        const atomData3D = [
+            { el: 'O', x: -1.9028, y: -1.7831, z: 0.7006 },   // 0
+            { el: 'O', x: 2.5277, y: 1.4349, z: 0.0393 },    // 1
+            { el: 'O', x: 2.7839, y: -1.3328, z: 0.0305 },   // 2
+            { el: 'C', x: -0.9465, y: 0.4163, z: 0.5438 },   // 3
+            { el: 'C', x: -0.8179, y: -0.9727, z: 0.5391 },  // 4
+            { el: 'C', x: 1.435, y: 0.6379, z: 0.2036 },     // 5
+            { el: 'C', x: 1.5637, y: -0.7509, z: 0.1989 },   // 6
+            { el: 'C', x: 0.1799, y: 1.2216, z: 0.3761 },    // 7
+            { el: 'C', x: 0.4373, y: -1.5562, z: 0.3667 },   // 8
+            { el: 'C', x: -2.2463, y: 1.0495, z: 0.7217 },   // 9
+            { el: 'C', x: -3.0955, y: 1.4026, z: -0.2681 },  // 10
+            { el: 'C', x: -2.5953, y: -2.1796, z: -0.4806 }, // 11
+            { el: 'C', x: 2.3103, y: 2.8443, z: 0.0566 },    // 12
+            { el: 'C', x: -2.8183, y: 1.1902, z: -1.7209 },  // 13
+            { el: 'C', x: 3.1849, y: -1.622, z: -1.3072 },   // 14
+            { el: 'H', x: 0.0225, y: 2.2956, z: 0.3886 },    // 15
+            { el: 'H', x: 0.5381, y: -2.6388, z: 0.3639 },   // 16
+            { el: 'H', x: -2.5346, y: 1.2408, z: 1.7524 },   // 17
+            { el: 'H', x: -4.0408, y: 1.8687, z: -0.0039 },  // 18
+            { el: 'H', x: -3.5532, y: -1.6547, z: -0.5287 }, // 19
+            { el: 'H', x: -2.7921, y: -3.2537, z: -0.4188 }, // 20
+            { el: 'H', x: -2.0207, y: -1.9812, z: -1.392 },  // 21
+            { el: 'H', x: 1.932, y: 3.183, z: 1.0271 },      // 22
+            { el: 'H', x: 1.6744, y: 3.1652, z: -0.7756 },   // 23
+            { el: 'H', x: 3.2852, y: 3.3219, z: -0.0875 },   // 24
+            { el: 'H', x: -3.6015, y: 0.5606, z: -2.1552 },  // 25
+            { el: 'H', x: -2.8338, y: 2.1537, z: -2.2402 },  // 26
+            { el: 'H', x: -1.8558, y: 0.7163, z: -1.9287 },  // 27
+            { el: 'H', x: 3.2365, y: -0.7041, z: -1.9013 },  // 28
+            { el: 'H', x: 2.4915, y: -2.3312, z: -1.7704 },  // 29
+            { el: 'H', x: 4.1797, y: -2.0749, z: -1.2765 }   // 30
+        ];
+
+        const atomBonds = [
+            [0, 4], [0, 11], [1, 5], [1, 12], [2, 6], [2, 14], [3, 4], [3, 7],
+            [3, 9], [4, 8], [5, 6], [5, 7], [6, 8], [7, 15], [8, 16], [9, 10],
+            [9, 17], [10, 13], [10, 18], [11, 19], [11, 20], [11, 21], [12, 22],
+            [12, 23], [12, 24], [13, 25], [13, 26], [13, 27], [14, 28], [14, 29], [14, 30]
+        ];
+        const doubleBonds = [ [3, 7], [4, 8], [5, 6], [9, 10] ];
+        
+        const atomColors = { 'C': 0x505050, 'O': 0xe74c3c, 'H': 0xffffff };
+        const atomRadii = { 'C': 0.35, 'O': 0.30, 'H': 0.17 };
+        
+        const angleDefinitions = [
+            // --- One angle for each of the 3 Oxygens ---
+            { atoms: [4, 0, 11], color: 0xfa72f3 }, // Angle at O(0)
+            { atoms: [5, 1, 12], color: 0xfa72f3 }, // Angle at O(1)
+            { atoms: [6, 2, 14], color: 0xfa72f3 }, // Angle at O(2)
+
+            // --- One angle for each of the 12 Carbons ---
+            // Benzene Ring Carbons
+            { atoms: [4, 3, 7], color: 0xff5757 },  // Angle at C(3)
+            { atoms: [3, 4, 8], color: 0xff5757 },  // Angle at C(4)
+            { atoms: [7, 5, 6], color: 0xff5757 },  // Angle at C(5)
+            { atoms: [5, 6, 8], color: 0xff5757 },  // Angle at C(6)
+            { atoms: [3, 7, 15], color: 0xff5757 }, // Angle at C(7)
+            { atoms: [4, 8, 16], color: 0xff5757 }, // Angle at C(8)
+            // Propenyl Group Carbons
+            { atoms: [3, 9, 10], color: 0xff5757 }, // Angle at C(9)
+            { atoms: [9, 10, 13], color: 0xff5757 },// Angle at C(10)
+            // Methyl Group Carbons
+            { atoms: [0, 11, 19], color: 0x23d160 },// Angle at C(11)
+            { atoms: [1, 12, 22], color: 0x23d160 },// Angle at C(12)
+            { atoms: [10, 13, 25], color: 0x23d160},// Angle at C(13)
+            { atoms: [2, 14, 28], color: 0x23d160 } // Angle at C(14)
+        ];
+
+        let camera, scene, renderer, controls, moleculeGroup;
+        let isSpinning = true;
+        let atomMeshes = [];
+
+        initBackgroundAnimation();
+        init3D();
+        animate();
+
+        function init3D() {
+            const container = document.getElementById('panel-3d');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(0, 2, 14);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.0);
+            scene.add(hemiLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+            dirLight.position.set(5, 10, 7.5);
+            scene.add(dirLight);
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.08;
+            controls.autoRotate = false;
+            controls.addEventListener('start', () => { isSpinning = false; document.getElementById('spin-toggle').innerText = "Play"; });
+
+            buildMolecule();
+            addLonePairsToOxygens();
+            displayBondAngleArcs();
+
+            document.getElementById('spin-toggle').onclick = () => { isSpinning = !isSpinning; document.getElementById('spin-toggle').innerText = isSpinning ? "Pause" : "Play"; };
+            window.addEventListener('resize', onWindowResize, false);
+        }
+
+        function buildMolecule() {
+            moleculeGroup = new THREE.Group();
+            atomMeshes = [];
+            atomData3D.forEach((atom, index) => {
+                const geometry = new THREE.SphereGeometry(atomRadii[atom.el], 32, 16);
+                const material = new THREE.MeshPhongMaterial({ color: atomColors[atom.el] });
+                const sphere = new THREE.Mesh(geometry, material);
+                sphere.position.set(atom.x, atom.y, atom.z);
+                sphere.userData = { id: index, el: atom.el };
+                moleculeGroup.add(sphere);
+                atomMeshes.push(sphere);
+            });
+            const bondMaterial = new THREE.MeshPhongMaterial({ color: 0xbbbbbb });
+            atomBonds.forEach(bondIndices => {
+                const startAtomPos = atomMeshes[bondIndices[0]].position;
+                const endAtomPos = atomMeshes[bondIndices[1]].position;
+                const isDouble = doubleBonds.some(db => (db[0] === bondIndices[0] && db[1] === bondIndices[1]) || (db[1] === bondIndices[0] && db[0] === bondIndices[1]));
+                if (isDouble) {
+                    const dir = new THREE.Vector3().subVectors(endAtomPos, startAtomPos).normalize();
+                    const cross = new THREE.Vector3().crossVectors(dir, camera.position).normalize().multiplyScalar(0.1);
+                    const p1 = new THREE.Vector3().copy(startAtomPos).add(cross);
+                    const p2 = new THREE.Vector3().copy(endAtomPos).add(cross);
+                    const p3 = new THREE.Vector3().copy(startAtomPos).sub(cross);
+                    const p4 = new THREE.Vector3().copy(endAtomPos).sub(cross);
+                    const curve1 = new THREE.CatmullRomCurve3([p1,p2]);
+                    const curve2 = new THREE.CatmullRomCurve3([p3,p4]);
+                    const geom1 = new THREE.TubeGeometry(curve1, 2, 0.06, 8, false);
+                    const geom2 = new THREE.TubeGeometry(curve2, 2, 0.06, 8, false);
+                    moleculeGroup.add(new THREE.Mesh(geom1, bondMaterial));
+                    moleculeGroup.add(new THREE.Mesh(geom2, bondMaterial));
+                } else {
+                    const curve = new THREE.CatmullRomCurve3([startAtomPos, endAtomPos]);
+                    const geometry = new THREE.TubeGeometry(curve, 2, 0.08, 8, false);
+                    moleculeGroup.add(new THREE.Mesh(geometry, bondMaterial));
+                }
+            });
+            const box = new THREE.Box3().setFromObject(moleculeGroup);
+            const center = box.getCenter(new THREE.Vector3());
+            moleculeGroup.position.sub(center);
+            scene.add(moleculeGroup);
+        }
+
+        function addLonePairsToOxygens() {
+            const lonePairMaterial = new THREE.MeshPhongMaterial({ color: 0x00BFFF });
+            const electronRadius = 0.1;
+            const pairDistance = 0.35;
+            const electronSeparation = 0.12;
+
+            const oxygens = atomData3D.map((atom, index) => ({ ...atom, index })).filter(atom => atom.el === 'O');
+
+            oxygens.forEach(oxygen => {
+                const oxygenPos = atomMeshes[oxygen.index].position;
+                const bondedAtomIndices = atomBonds.filter(bond => bond.includes(oxygen.index)).map(bond => (bond[0] === oxygen.index ? bond[1] : bond[0]));
+                if (bondedAtomIndices.length !== 2) return;
+
+                const p_C1 = atomMeshes[bondedAtomIndices[0]].position;
+                const p_C2 = atomMeshes[bondedAtomIndices[1]].position;
+                const v_OC1 = new THREE.Vector3().subVectors(p_C1, oxygenPos);
+                const v_OC2 = new THREE.Vector3().subVectors(p_C2, oxygenPos);
+
+                const bisectorBonds = new THREE.Vector3().addVectors(v_OC1.clone().normalize(), v_OC2.clone().normalize()).normalize();
+                const normalPlane = new THREE.Vector3().crossVectors(v_OC1, v_OC2).normalize();
+                const lonePairBaseDir = bisectorBonds.clone().negate();
+
+                const halfAngle = (109.5 * Math.PI / 180) / 2;
+                const lonePairDir1 = lonePairBaseDir.clone().applyAxisAngle(normalPlane, halfAngle).normalize();
+                const lonePairDir2 = lonePairBaseDir.clone().applyAxisAngle(normalPlane, -halfAngle).normalize();
+
+                const electronGeom = new THREE.SphereGeometry(electronRadius, 16, 8);
+                const separationVec1 = new THREE.Vector3().crossVectors(lonePairDir1, normalPlane).normalize().multiplyScalar(electronSeparation / 2);
+                const separationVec2 = new THREE.Vector3().crossVectors(lonePairDir2, normalPlane).normalize().multiplyScalar(electronSeparation / 2);
+
+                const pair1Center = oxygenPos.clone().add(lonePairDir1.multiplyScalar(pairDistance));
+                const e1a = new THREE.Mesh(electronGeom, lonePairMaterial);
+                const e1b = new THREE.Mesh(electronGeom, lonePairMaterial);
+                e1a.position.copy(pair1Center).add(separationVec1);
+                e1b.position.copy(pair1Center).sub(separationVec1);
+                
+                const pair2Center = oxygenPos.clone().add(lonePairDir2.multiplyScalar(pairDistance));
+                const e2a = new THREE.Mesh(electronGeom, lonePairMaterial);
+                const e2b = new THREE.Mesh(electronGeom, lonePairMaterial);
+                e2a.position.copy(pair2Center).add(separationVec2);
+                e2b.position.copy(pair2Center).sub(separationVec2);
+
+                moleculeGroup.add(e1a, e1b, e2a, e2b);
+            });
+        }
+
+        function displayBondAngleArcs() {
+            angleDefinitions.forEach(angleInfo => {
+                if (angleInfo.atoms.some(idx => idx >= atomMeshes.length)) return; 
+                const [a_idx, b_idx, c_idx] = angleInfo.atoms;
+                const pA = atomMeshes[a_idx].position;
+                const pB = atomMeshes[b_idx].position;
+                const pC = atomMeshes[c_idx].position;
+
+                const v_BA = new THREE.Vector3().subVectors(pA, pB);
+                const v_BC = new THREE.Vector3().subVectors(pC, pB);
+                const angleRad = v_BA.angleTo(v_BC);
+
+                const arcRadius = 0.45;
+                const arcThickness = 0.02;
+                const material = new THREE.MeshBasicMaterial({ color: angleInfo.color });
+
+                const axis = new THREE.Vector3().crossVectors(v_BA, v_BC).normalize();
+                if (axis.length() === 0) return;
+
+                const arcPoints = [];
+                const numSegments = 16;
+                for (let i = 0; i <= numSegments; i++) {
+                    const angle = (i / numSegments) * angleRad;
+                    const point = v_BA.clone()
+                        .normalize()
+                        .multiplyScalar(arcRadius)
+                        .applyAxisAngle(axis, angle)
+                        .add(pB);
+                    arcPoints.push(point);
+                }
+
+                const arcCurve = new THREE.CatmullRomCurve3(arcPoints);
+                const arcGeom = new THREE.TubeGeometry(arcCurve, 32, arcThickness, 8, false);
+                const arcMesh = new THREE.Mesh(arcGeom, material);
+
+                moleculeGroup.add(arcMesh);
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (isSpinning && moleculeGroup) {
+                moleculeGroup.rotation.y += 0.005;
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            const panel3d = document.getElementById('panel-3d');
+            camera.aspect = panel3d.clientWidth / panel3d.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(panel3d.clientWidth, panel3d.clientHeight);
+        }
+
+        function initBackgroundAnimation() {
+            const canvas = document.getElementById('background-canvas');
+            const ctx = canvas.getContext('2d');
+            const resizeBg = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+            resizeBg();
+            const symbols = ['C', 'H', 'O'];
+            let particles = [];
+            class Particle {
+                constructor() { this.reset(); }
+                reset() {
+                    this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height;
+                    this.vx = (Math.random() - 0.5) * 0.5; this.vy = (Math.random() - 0.5) * 0.5;
+                    this.symbol = symbols[Math.floor(Math.random() * symbols.length)];
+                    this.opacity = Math.random() * 0.4 + 0.1; this.fontSize = Math.random() * 16 + 10;
+                }
+                update() {
+                    this.x += this.vx; this.y += this.vy;
+                    if (this.x < -50 || this.x > canvas.width + 50 || this.y < -50 || this.y > canvas.height + 50) this.reset();
+                }
+                draw() {
+                    ctx.globalAlpha = this.opacity; ctx.font = `700 ${this.fontSize}px Poppins`;
+                    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillText(this.symbol, this.x, this.y);
+                }
+            }
+            const createParticles = () => { particles = []; for (let i = 0; i < 120; i++) particles.push(new Particle()); };
+            const animateBg = () => {
+                ctx.clearRect(0,0,canvas.width, canvas.height);
+                for (const p of particles) { p.update(); p.draw(); }
+                requestAnimationFrame(animateBg);
+            };
+            window.addEventListener('resize', () => { resizeBg(); createParticles(); });
+            createParticles();
+            animateBg();
+        }
+    </script>
+</body>
+</html>
